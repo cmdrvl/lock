@@ -1,5 +1,5 @@
 {
-  "target_path": "/Users/zac/Source/cmdrvl/lock",
+  "target_path": "[workspace]/lock",
   "discovered_at": "2026-06-10T05:59:36Z",
   "languages": [
     "rust"

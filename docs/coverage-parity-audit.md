@@ -13,13 +13,13 @@ Audit parity depth across these layers:
 
 Reference baseline:
 - `lock` repo (current `main` workspace)
-- `rvl` repo at `/Users/zac/Source/cmdrvl/rvl`
+- `rvl` repo at `[workspace]/rvl`
 
 ## Method
 
 Commands used for inventory:
 - `rg -n "^\s*#\[test\]" src tests`
-- `rg -n "^\s*#\[test\]" /Users/zac/Source/cmdrvl/rvl/src /Users/zac/Source/cmdrvl/rvl/tests`
+- `rg -n "^\s*#\[test\]" [workspace]/rvl/src [workspace]/rvl/tests`
 - file-level pattern diff for smoke/golden/witness/schema tests.
 
 ## Current Test Inventory
