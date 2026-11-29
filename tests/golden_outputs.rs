@@ -9,6 +9,7 @@ fn fixture_lockfile() -> Lockfile {
     Lockfile {
         version: "lock.v0".to_owned(),
         lock_hash: "sha256:fixture-lock-hash".to_owned(),
+        lock_hash_scheme: "exact-decimal.v1".to_owned(),
         dataset_id: Some("dataset-golden".to_owned()),
         as_of: Some("2026-01-31T00:00:00Z".to_owned()),
         note: Some("fixture note".to_owned()),

@@ -151,6 +151,7 @@ fn orchestrate_from_read_result(
     let mut lockfile = lockfile::Lockfile {
         version: refusal::LOCK_VERSION.to_owned(),
         lock_hash: String::new(),
+        lock_hash_scheme: lockfile::self_hash::EXACT_SCHEME.to_owned(),
         dataset_id: metadata.dataset_id,
         as_of: metadata.as_of,
         note: metadata.note,

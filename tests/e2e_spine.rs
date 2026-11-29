@@ -47,6 +47,7 @@ fn run_spine(
     let mut lockfile = Lockfile {
         version: "lock.v0".to_owned(),
         lock_hash: String::new(),
+        lock_hash_scheme: "exact-decimal.v1".to_owned(),
         dataset_id: metadata.dataset_id,
         as_of: metadata.as_of,
         note: metadata.note,

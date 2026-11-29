@@ -4,6 +4,10 @@
 //! output too. The inputs hold member names that sort differently under RFC 8785 (U+E000 and
 //! U+10000) and numbers RFC 8785 writes differently (`1.0`, `1e+21`), so a switch to
 //! `cmdrvl_core::jcs` fails here. Do not regenerate any of this from the code under test.
+//!
+//! Since bd-8v1 a created lock also carries `lock_hash_scheme`, so creation is compared with
+//! the released bytes plus that member and the `lock_hash` covering it. The fixtures are as
+//! released, and the released lock is still verified here unchanged.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -16,6 +20,28 @@ use serde_json::Value;
 const HOSTILE_INPUT: &str = include_str!("fixtures/released-0.7.0/hostile.jsonl");
 const HOSTILE_LOCK: &str = include_str!("fixtures/released-0.7.0/hostile.lock.json");
 const FLOATS_LOCK: &str = include_str!("fixtures/released-0.7.0/floats.lock.json");
+
+/// The `lock_hash` in [`HOSTILE_LOCK`].
+const HOSTILE_HASH: &str =
+    "sha256:e6e4ff1637f088111cd6624d4aba7b663cd8e85e4165d200a1774c862e12da31";
+/// The `lock_hash` of [`HOSTILE_LOCK`] with the scheme added. Derived outside this repository's
+/// code (bd-8v1), by SHA-256 of the released bytes: that method, with `lock_hash` blanked,
+/// first gave [`HOSTILE_HASH`]; then `"lock_hash_scheme":"exact-decimal.v1"` was added after
+/// `lock_hash`, where it sorts, and the same bytes hashed again.
+const HOSTILE_MARKED_HASH: &str =
+    "sha256:5ca36e7bae84b94fe4c00969a99f7bcc4ac1fef9ba0f53ef7c61f46ec0112fcc";
+
+/// What `lock` creates now: the released bytes, but for the scheme and the hash covering it.
+fn marked_hostile_lock() -> String {
+    let released = format!("\"lock_hash\":\"{HOSTILE_HASH}\"");
+    assert_eq!(HOSTILE_LOCK.matches(&released).count(), 1);
+    HOSTILE_LOCK.replace(
+        &released,
+        &format!(
+            "\"lock_hash\":\"{HOSTILE_MARKED_HASH}\",\"lock_hash_scheme\":\"exact-decimal.v1\""
+        ),
+    )
+}
 
 /// `lock_hash.computed` printed by released `lock verify floats.lock.json --json`.
 const FLOATS_COMPUTED: &str =
@@ -51,7 +77,7 @@ fn b3(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn released_lockfile_is_created_byte_for_byte() {
+fn created_lockfile_is_the_released_bytes_plus_the_hash_scheme() {
     let (dir, ledger) = scratch();
     std::fs::write(dir.path().join("hostile.jsonl"), HOSTILE_INPUT).expect("write input");
 
@@ -62,7 +88,8 @@ fn released_lockfile_is_created_byte_for_byte() {
     );
 
     assert_eq!(output.status.code(), Some(1));
-    assert_eq!(String::from_utf8_lossy(&output.stdout), HOSTILE_LOCK);
+    let expected = marked_hostile_lock();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
 
     // The witness record hashes the exact input and output bytes, and its id is the hash of the
     // ledger line with an empty id.
@@ -70,7 +97,7 @@ fn released_lockfile_is_created_byte_for_byte() {
     let line = line.strip_suffix('\n').expect("one line");
     let record: Value = serde_json::from_str(line).expect("record");
     assert_eq!(record["inputs"][0]["hash"], b3(HOSTILE_INPUT.as_bytes()));
-    assert_eq!(record["output_hash"], b3(HOSTILE_LOCK.as_bytes()));
+    assert_eq!(record["output_hash"], b3(expected.as_bytes()));
     let id = record["id"].as_str().expect("id");
     let blanked = line.replace(&format!("\"id\":\"{id}\""), "\"id\":\"\"");
     assert_eq!(id, b3(blanked.as_bytes()));

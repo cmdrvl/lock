@@ -52,6 +52,7 @@ fn run_pipeline(
     let mut lockfile = Lockfile {
         version: "lock.v0".to_owned(),
         lock_hash: String::new(),
+        lock_hash_scheme: "exact-decimal.v1".to_owned(),
         dataset_id: metadata.dataset_id,
         as_of: metadata.as_of,
         note: metadata.note,
@@ -534,6 +535,7 @@ fn self_hash_round_trip_with_all_field_types() {
     let mut lockfile = Lockfile {
         version: "lock.v0".to_owned(),
         lock_hash: String::new(),
+        lock_hash_scheme: "exact-decimal.v1".to_owned(),
         dataset_id: Some("test-ds".to_owned()),
         as_of: Some("2026-01-01T00:00:00Z".to_owned()),
         note: Some("test note".to_owned()),

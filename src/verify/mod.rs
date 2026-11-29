@@ -1062,6 +1062,7 @@ mod tests {
         let mut lockfile = Lockfile {
             version: "lock.v0".to_string(),
             lock_hash: String::new(),
+            lock_hash_scheme: "exact-decimal.v1".to_string(),
             dataset_id: Some("test".to_string()),
             as_of: None,
             note: None,

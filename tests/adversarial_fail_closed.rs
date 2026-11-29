@@ -5,7 +5,7 @@ use std::process::{Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use lock::lockfile::self_hash::verify_lock_hash_detail_value;
+use lock::lockfile::self_hash::verify_lock_hash_detail;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -140,7 +140,9 @@ fn assert_result(output: Output, expected_exit: i32, expected_outcome: &str) -> 
 fn rewrite_lock(lock_path: &Path, lockfile: &Value, change: impl FnOnce(&mut Value)) {
     let mut changed = lockfile.clone();
     change(&mut changed);
-    let computed = verify_lock_hash_detail_value(&changed).unwrap().computed;
+    // A marked lock is hashed from its text; a parsed value gives it no hash.
+    let text = serde_json::to_string(&changed).unwrap();
+    let computed = verify_lock_hash_detail(&text).unwrap().computed;
     changed["lock_hash"] = json!(computed);
     fs::write(lock_path, serde_json::to_vec(&changed).unwrap()).unwrap();
 }

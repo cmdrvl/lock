@@ -46,6 +46,7 @@ $ vacuum /data/dec | hashbytes | lock --dataset-id "raw-dec" > raw.lock.json
   "as_of": null,
   "created": "2026-01-15T10:30:00Z",
   "lock_hash": "sha256:a1b2c3d4e5f6...",
+  "lock_hash_scheme": "exact-decimal.v1",
   "member_count": 2,
   "members": [
     {
@@ -196,7 +197,9 @@ Refusals always include a concrete `next_command` — never a dead end.
 4. Set `lock_hash` to `sha256:<hex>`
 5. Emit final JSON
 
-**Numbers:** that process reads decimals and very large integers as 64-bit floats, so documents stating different numbers can share a hash. Every number `lock` writes itself is an unsigned integer. A lockfile carrying `"lock_hash_scheme": "exact-decimal.v1"` is hashed over its numbers exactly as written and verified no other way. A lockfile without the field verifies as it always has; if that rests on rounding, `verify` reports `lock_hash.legacy_fallback: true` and prints a warning. `lock` does not add the field to new lockfiles yet.
+**Numbers:** that process reads decimals and very large integers as 64-bit floats, so documents stating different numbers can share a hash. Every number `lock` writes itself is an unsigned integer. A lockfile carrying `"lock_hash_scheme": "exact-decimal.v1"` is hashed over its numbers exactly as written and verified no other way. A lockfile without the field verifies as it always has; if that rests on rounding, `verify` reports `lock_hash.legacy_fallback: true` and prints a warning.
+
+**Changed after 0.7.1:** every new lockfile carries `"lock_hash_scheme": "exact-decimal.v1"`, so its `lock_hash` differs from the one lock 0.7.1 computes for the same input. Nothing else in a new lockfile differs for this change. A validator holding an older `lock.v0` schema refuses the new member. A lockfile made from a new one by editing and rehashing keeps the field unless it is removed, and is verified over its exact numbers only; if it holds a number a 64-bit float would round, lock 0.7.1 does not verify its exact hash. Lockfiles without the field are not affected.
 
 **Verification** repeats the same process and compares computed hash with stored `lock_hash`. If they don't match, the lockfile has been tampered with.
 

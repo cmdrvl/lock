@@ -1,6 +1,7 @@
 {
   "version": "lock.v0",
   "lock_hash": "sha256:fixture-lock-hash",
+  "lock_hash_scheme": "exact-decimal.v1",
   "dataset_id": "dataset-golden",
   "as_of": "2026-01-31T00:00:00Z",
   "note": "fixture note",

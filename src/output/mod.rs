@@ -50,6 +50,7 @@ mod tests {
         Lockfile {
             version: "lock.v0".to_owned(),
             lock_hash: "sha256:abc".to_owned(),
+            lock_hash_scheme: "exact-decimal.v1".to_owned(),
             dataset_id: Some("dataset-a".to_owned()),
             as_of: None,
             note: None,

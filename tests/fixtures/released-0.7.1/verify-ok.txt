@@ -1,0 +1,1 @@
+✓ in.lock.json: self-hash valid (sha256:f6535828...)

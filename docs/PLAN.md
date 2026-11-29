@@ -304,6 +304,7 @@ E_MISSING_HASH:
 |-------|------|----------|-------|
 | `version` | string | no | `"lock.v0"` — always present |
 | `lock_hash` | string | no | Self-hash (see Self-hash below) |
+| `lock_hash_scheme` | string | no | `"exact-decimal.v1"` in every lock `lock` creates; absent from locks released lock 0.7.1 and earlier created (see Numbers, and `lock_hash_scheme`) |
 | `dataset_id` | string | yes | From `--dataset-id`; null if not provided |
 | `as_of` | string | yes | ISO 8601 from `--as-of`; null if not provided |
 | `note` | string | yes | From `--note`; null if not provided |
@@ -375,6 +376,7 @@ Warning object shape:
 {
   "version": "lock.v0",
   "lock_hash": "sha256:a1b2c3d4e5f6...",
+  "lock_hash_scheme": "exact-decimal.v1",
   "dataset_id": "argus-models-2025-12",
   "as_of": "2025-12-31T23:59:59Z",
   "note": "Q4 2025 final delivery",
@@ -422,6 +424,7 @@ Warning object shape:
 {
   "version": "lock.v0",
   "lock_hash": "sha256:f9e8d7c6b5a4...",
+  "lock_hash_scheme": "exact-decimal.v1",
   "dataset_id": "dec-delivery",
   "as_of": null,
   "note": null,
@@ -486,7 +489,9 @@ The form above reads a number with a fraction or exponent, or an integer too lar
 - Any other value of `lock_hash_scheme` is `E_BAD_LOCKFILE`.
 - A document **without** the field gets exactly the released verdict, by the form above. When it verifies only by that rounding (its exact form gives another hash), `verify` says so: `lock_hash.legacy_fallback: true` in JSON, and a warning line in human output. The field is absent otherwise. A hash that only the exact form matches does not verify an unmarked lock.
 - `verify` never rewrites a `lock_hash`.
-- Not yet decided: which newly created locks `lock` marks. Today it marks none.
+- Every lock `lock` creates carries the field. A lock made from one by editing it and rehashing keeps the field unless the editor removes it, and is then verified by the exact form only. `lock` has no command that makes a lock from another lock: it creates locks from records, and refuses a lock as input. Removing the field changes the document, so its `lock_hash` has to be recomputed.
+- A created lock differs from the one released lock 0.7.1 creates from the same input only by this member and by the `lock_hash`, which covers it. A validator holding a `lock.v0` schema from before the field refuses it, as that schema allows no other members.
+- A lock derived from a marked one that holds a number the two forms write differently, hashed by the exact form, does not verify with released lock 0.7.1.
 
 `lock create` stores each `_warnings[].detail` value as a string. A value that is not a string is written with its numbers exactly as the input states them.
 

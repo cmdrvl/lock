@@ -13,6 +13,10 @@ pub mod self_hash;
 pub struct Lockfile {
     pub version: String,
     pub lock_hash: String,
+    /// How `lock_hash` is verified. Every lock `lock` creates carries
+    /// [`self_hash::EXACT_SCHEME`]. Its numbers are all unsigned integers, which
+    /// [`self_hash::compute_lock_hash`] writes exactly.
+    pub lock_hash_scheme: String,
     pub dataset_id: Option<String>,
     pub as_of: Option<String>,
     pub note: Option<String>,
