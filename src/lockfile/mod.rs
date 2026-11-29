@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::input::InputRecord;
 use crate::output::DomainOutcome;
 
+pub(crate) mod exact_json;
 pub mod self_hash;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

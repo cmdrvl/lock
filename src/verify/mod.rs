@@ -99,6 +99,21 @@ pub fn refusal_bad_lockfile_parse(error: &str) -> String {
     )
 }
 
+/// E_BAD_LOCKFILE: a `lock_hash_scheme` this lock does not know.
+pub fn refusal_bad_lockfile_scheme(scheme: &Value) -> String {
+    verify_refusal_json(
+        VerifyRefusalCode::BadLockfile,
+        format!(
+            "unsupported {}: expected \"{}\"",
+            self_hash::SCHEME_FIELD,
+            self_hash::EXACT_SCHEME
+        ),
+        serde_json::json!({
+            "lock_hash_scheme": scheme,
+        }),
+    )
+}
+
 /// E_BAD_LOCKFILE: missing required fields.
 pub fn refusal_bad_lockfile_missing_fields(missing: &[&str]) -> String {
     verify_refusal_json(
@@ -323,7 +338,10 @@ fn validate_member(member: &Value, member_index: usize) -> ValidationResult {
 pub fn validate_lockfile_json(json: &str) -> ValidationResult {
     let value: Value = match serde_json::from_str(json) {
         Ok(v) => v,
-        Err(e) => return ValidationResult::Refusal(refusal_bad_lockfile_parse(&e.to_string())),
+        Err(e) => match self_hash::marked_shape(json) {
+            Some(v) => v,
+            None => return ValidationResult::Refusal(refusal_bad_lockfile_parse(&e.to_string())),
+        },
     };
 
     // Check required fields.
@@ -349,6 +367,18 @@ pub fn validate_lockfile_json(json: &str) -> ValidationResult {
     };
     if !SUPPORTED_VERSIONS.contains(&version) {
         return ValidationResult::Refusal(refusal_unsupported_version(version));
+    }
+
+    // A scheme this lock does not know has no rule to be verified by.
+    if let Some(scheme) = value.get(self_hash::SCHEME_FIELD) {
+        if scheme.as_str() != Some(self_hash::EXACT_SCHEME) {
+            return ValidationResult::Refusal(refusal_bad_lockfile_scheme(scheme));
+        }
+        if self_hash::exact_lock_hash(json).is_none() {
+            return ValidationResult::Refusal(refusal_bad_lockfile_parse(
+                "a number is beyond the bounds of exact decimals",
+            ));
+        }
     }
 
     match value.get("lock_hash") {
@@ -402,6 +432,9 @@ struct LockHashResult {
     stored: String,
     computed: String,
     valid: bool,
+    /// Present, and `true`, when an unmarked lock verifies only with its numbers rounded.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    legacy_fallback: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -442,7 +475,7 @@ pub fn run_verify(args: &VerifyArgs) -> u8 {
     }
 
     // Step 4: Level 1 — self-hash verification.
-    let detail = match self_hash::verify_lock_hash_detail_value(&lockfile_value) {
+    let detail = match self_hash::verify_lock_hash_detail(&json) {
         Ok(d) => d,
         Err(e) => {
             // Shouldn't happen (already validated JSON), but handle gracefully.
@@ -457,6 +490,7 @@ pub fn run_verify(args: &VerifyArgs) -> u8 {
         stored: detail.stored,
         computed: detail.computed,
         valid: detail.valid,
+        legacy_fallback: detail.legacy_fallback,
     };
 
     // Step 5: Level 2 — member verification (if --root and self-hash valid).

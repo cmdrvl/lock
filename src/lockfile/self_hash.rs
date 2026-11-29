@@ -1,12 +1,24 @@
 //! The stored `lock_hash` and the lockfile bytes are the "sorted compact" form from
 //! `cmdrvl_core::sorted_compact`. It is NOT RFC 8785: switching to `cmdrvl_core::jcs` would
 //! change `lock_hash` for some keys and numbers.
+//!
+//! That form reads numbers as 64-bit floats, so two different documents can share a hash. A
+//! document that carries [`SCHEME_FIELD`] with the value [`EXACT_SCHEME`] is hashed over its
+//! numbers as written instead, and is verified no other way. A document without the field is
+//! verified exactly as released lock verifies it, and the result says when it rests on that
+//! rounding.
 
+use cmdrvl_core::hash::{Algorithm, hash_bytes};
 use cmdrvl_core::{lockfile, sorted_compact};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::Lockfile;
+use super::{Lockfile, exact_json};
+
+/// The top-level member that names how `lock_hash` was computed.
+pub const SCHEME_FIELD: &str = "lock_hash_scheme";
+/// The one scheme: sorted compact form, every number as the exact decimal it states.
+pub const EXACT_SCHEME: &str = "exact-decimal.v1";
 
 /// Compute the `lock_hash` for a lockfile.
 ///
@@ -36,6 +48,9 @@ pub struct LockHashDetail {
     pub computed: String,
     /// Whether the stored hash matches the computed hash.
     pub valid: bool,
+    /// The document has no [`SCHEME_FIELD`] and verifies only by the released rule: its
+    /// numbers as written give a different hash, or are beyond the exact bounds.
+    pub legacy_fallback: bool,
 }
 
 /// Verify the `lock_hash` of a lockfile from raw JSON bytes, returning full detail.
@@ -43,28 +58,94 @@ pub struct LockHashDetail {
 /// Parses the JSON, blanks `lock_hash`, re-serializes canonically, SHA256s,
 /// and compares to the stored value. Returns the stored hash, computed hash,
 /// and whether they match.
+///
+/// A document with [`SCHEME_FIELD`] is hashed over its numbers as written, and is valid only
+/// if the field is [`EXACT_SCHEME`]. Without the field the released rule decides, alone.
 pub fn verify_lock_hash_detail(json: &str) -> Result<LockHashDetail, serde_json::Error> {
-    let value: Value = serde_json::from_str(json)?;
-    verify_lock_hash_detail_value(&value)
+    match serde_json::from_str::<Value>(json) {
+        Ok(value) if value.get(SCHEME_FIELD).is_none() => {
+            let mut detail = released_detail(&value);
+            detail.legacy_fallback =
+                detail.valid && exact_lock_hash(json).as_deref() != Some(&detail.computed);
+            Ok(detail)
+        }
+        Ok(value) => Ok(marked_detail(json, &value)),
+        // `serde_json` refuses a number beyond the float range. Only a marked document, whose
+        // numbers are read exactly, may hold one.
+        Err(error) => match marked_shape(json) {
+            Some(value) => Ok(marked_detail(json, &value)),
+            None => Err(error),
+        },
+    }
 }
 
-/// Verify the `lock_hash` of an already parsed lockfile JSON value.
+/// Verify the `lock_hash` of an already parsed lockfile JSON value, by the released rule.
+///
+/// A document with [`SCHEME_FIELD`] is never valid here: a `Value` may already hold rounded
+/// numbers. Use [`verify_lock_hash_detail`] on its text.
 pub fn verify_lock_hash_detail_value(value: &Value) -> Result<LockHashDetail, serde_json::Error> {
-    // Extract stored lock_hash.
-    let stored = value
+    let mut detail = released_detail(value);
+    if value.get(SCHEME_FIELD).is_some() {
+        detail.computed = String::new();
+        detail.valid = false;
+    }
+    Ok(detail)
+}
+
+/// The `lock_hash` of the document `json` over its numbers as written. `None` if it is not
+/// JSON, or holds a number beyond the bounds of the exact decimal type.
+pub fn exact_lock_hash(json: &str) -> Option<String> {
+    let mut document = exact_json::parse(json)?;
+    if let exact_json::Node::Object(members) = &mut document
+        && let Some(slot) = members.get_mut("lock_hash")
+    {
+        *slot = exact_json::Node::Other(Value::String(String::new()));
+    }
+    let canonical = document.canonical()?;
+    Some(hash_bytes(Algorithm::Sha256, canonical.as_bytes()))
+}
+
+/// The shape of a document that carries [`SCHEME_FIELD`], read without converting numbers.
+pub(crate) fn marked_shape(json: &str) -> Option<Value> {
+    let document = exact_json::parse(json)?;
+    document.get(SCHEME_FIELD)?;
+    document.shape()
+}
+
+fn stored_hash(value: &Value) -> String {
+    value
         .get("lock_hash")
         .and_then(Value::as_str)
         .unwrap_or("")
-        .to_string();
+        .to_string()
+}
 
+fn released_detail(value: &Value) -> LockHashDetail {
+    let stored = stored_hash(value);
     let computed = lockfile::compute_lock_hash(value);
-
     let valid = stored == computed;
-    Ok(LockHashDetail {
+    LockHashDetail {
         stored,
         computed,
         valid,
-    })
+        legacy_fallback: false,
+    }
+}
+
+fn marked_detail(json: &str, value: &Value) -> LockHashDetail {
+    let stored = stored_hash(value);
+    let known = value.get(SCHEME_FIELD).and_then(Value::as_str) == Some(EXACT_SCHEME);
+    let computed = known
+        .then(|| exact_lock_hash(json))
+        .flatten()
+        .unwrap_or_default();
+    let valid = !computed.is_empty() && stored == computed;
+    LockHashDetail {
+        stored,
+        computed,
+        valid,
+        legacy_fallback: false,
+    }
 }
 
 /// Verify the `lock_hash` of a lockfile from raw JSON bytes.

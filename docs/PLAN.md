@@ -478,6 +478,18 @@ The `lock_hash` field makes the lockfile self-verifiable. The algorithm:
 
 The canonical serialization is what the tool emits. Verifiers must reproduce this exact byte sequence (with `lock_hash` set to `""`) to check integrity.
 
+### Numbers, and `lock_hash_scheme`
+
+The form above reads a number with a fraction or exponent, or an integer too large for 64 bits, as a 64-bit float. Two documents that state different numbers can then share one canonical form: `9007199254740992.1` and `9007199254740992.2` do. Every number `lock` itself writes into a lockfile is an unsigned integer, so this concerns members that other producers add.
+
+- A `lock.v0` document may carry `"lock_hash_scheme": "exact-decimal.v1"`. Its canonical form takes every number as the exact decimal the file states (`cmdrvl_core::exact_decimal`); an ordinary number is written as before. It is verified by that form **only**: there is no rounded fallback. It may hold a number beyond the float range. A number beyond the bounds of the exact type is `E_BAD_LOCKFILE`.
+- Any other value of `lock_hash_scheme` is `E_BAD_LOCKFILE`.
+- A document **without** the field gets exactly the released verdict, by the form above. When it verifies only by that rounding (its exact form gives another hash), `verify` says so: `lock_hash.legacy_fallback: true` in JSON, and a warning line in human output. The field is absent otherwise. A hash that only the exact form matches does not verify an unmarked lock.
+- `verify` never rewrites a `lock_hash`.
+- Not yet decided: which newly created locks `lock` marks. Today it marks none.
+
+`lock create` stores each `_warnings[].detail` value as a string. A value that is not a string is written with its numbers exactly as the input states them.
+
 ### Verification algorithm
 
 ```

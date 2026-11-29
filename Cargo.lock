@@ -299,7 +299,7 @@ dependencies = [
 [[package]]
 name = "cmdrvl-core"
 version = "0.1.0"
-source = "git+https://github.com/cmdrvl/core?rev=a3dad0b1af2eeb8036625b25f3d9ff94c3a1ef0e#a3dad0b1af2eeb8036625b25f3d9ff94c3a1ef0e"
+source = "git+https://github.com/cmdrvl/core?rev=b586ad301501142a663c9905ea243ba268047125#b586ad301501142a663c9905ea243ba268047125"
 dependencies = [
  "blake3",
  "hmac",

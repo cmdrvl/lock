@@ -29,6 +29,11 @@
       "pattern": "^sha256:[0-9a-f]{64}$",
       "description": "Self-hash of the canonical lock JSON with lock_hash set to empty string."
     },
+    "lock_hash_scheme": {
+      "type": "string",
+      "const": "exact-decimal.v1",
+      "description": "Optional. When present, lock_hash covers every number as the exact decimal the file states, and is verified no other way."
+    },
     "dataset_id": {
       "type": ["string", "null"],
       "description": "Logical dataset identifier from --dataset-id flag."

@@ -7,14 +7,21 @@ pub fn render_human(result: &Value) -> String {
     let outcome = result["outcome"].as_str().unwrap_or("?");
     let lockfile = result["lockfile"].as_str().unwrap_or("?");
 
-    match outcome {
+    let mut text = match outcome {
         "VERIFY_OK" => render_ok(result, lockfile),
         "VERIFY_FAILED" => render_failed(result, lockfile),
         "VERIFY_PARTIAL" => render_partial(result, lockfile),
         "REFUSAL" => render_refusal(result),
         _ => format!("? {lockfile}: unknown outcome {outcome}"),
+    };
+    if result["lock_hash"]["legacy_fallback"] == Value::Bool(true) {
+        text.push_str(LEGACY_WARNING);
     }
+    text
 }
+
+/// The visible flag for a self-hash that holds only by the released rule.
+const LEGACY_WARNING: &str = "\n! legacy fallback: this lock has no lock_hash_scheme, and its self-hash holds only with its numbers read as 64-bit floats; another document can share it";
 
 fn render_ok(result: &Value, lockfile: &str) -> String {
     let hash_prefix = result["lock_hash"]["stored"]

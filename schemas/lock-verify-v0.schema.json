@@ -63,6 +63,10 @@
         "valid": {
           "type": "boolean",
           "description": "Whether stored matches computed."
+        },
+        "legacy_fallback": {
+          "const": true,
+          "description": "Present only when a lock without lock_hash_scheme verifies solely with its numbers read as 64-bit floats."
         }
       },
       "additionalProperties": false

@@ -5,6 +5,8 @@ use std::path::Path;
 use cmdrvl_core::hash::{Algorithm, hash_bytes};
 use serde_json::Value;
 
+use crate::lockfile::exact_json::{self, Node};
+
 const MISSING_HASH_SAMPLE_LIMIT: usize = 5;
 
 const ACCEPTED_RECORD_VERSIONS: [&str; 3] = ["vacuum.v0", "hash.v0", "fingerprint.v0"];
@@ -144,6 +146,33 @@ where
     Ok(ReadWithSource { result, source })
 }
 
+/// A lock stores every `_warnings[].detail` value as a string. Write the ones that are not
+/// strings from the line's own text, so that no number is rounded through a float on the way.
+fn write_warning_details(line: &str, value: &mut Value) {
+    let Some(warnings) = value.get_mut("_warnings").and_then(Value::as_array_mut) else {
+        return;
+    };
+    let Some(record) = exact_json::parse(line) else {
+        return;
+    };
+    let Some(Node::Array(written)) = record.get("_warnings") else {
+        return;
+    };
+    for (warning, written) in warnings.iter_mut().zip(written) {
+        let Some(detail) = warning.get_mut("detail").and_then(Value::as_object_mut) else {
+            continue;
+        };
+        for (name, item) in detail.iter_mut() {
+            if item.is_string() {
+                continue;
+            }
+            if let Some(token) = written.get("detail").and_then(|detail| detail.get(name)) {
+                *item = Value::String(token.canonical_or_as_written());
+            }
+        }
+    }
+}
+
 pub fn read_jsonl_reader<R>(reader: R) -> Result<ReadResult, InputError>
 where
     R: BufRead,
@@ -161,13 +190,14 @@ where
             }));
         }
 
-        let value = serde_json::from_str::<Value>(&line).map_err(|error| {
+        let mut value = serde_json::from_str::<Value>(&line).map_err(|error| {
             InputError::Parse(ParseErrorDetail {
                 line: line_number,
                 error: error.to_string(),
             })
         })?;
 
+        write_warning_details(&line, &mut value);
         records.push(InputRecord { line_number, value });
     }
 

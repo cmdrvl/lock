@@ -196,6 +196,8 @@ Refusals always include a concrete `next_command` — never a dead end.
 4. Set `lock_hash` to `sha256:<hex>`
 5. Emit final JSON
 
+**Numbers:** that process reads decimals and very large integers as 64-bit floats, so documents stating different numbers can share a hash. Every number `lock` writes itself is an unsigned integer. A lockfile carrying `"lock_hash_scheme": "exact-decimal.v1"` is hashed over its numbers exactly as written and verified no other way. A lockfile without the field verifies as it always has; if that rests on rounding, `verify` reports `lock_hash.legacy_fallback: true` and prints a warning. `lock` does not add the field to new lockfiles yet.
+
 **Verification** repeats the same process and compares computed hash with stored `lock_hash`. If they don't match, the lockfile has been tampered with.
 
 ---
