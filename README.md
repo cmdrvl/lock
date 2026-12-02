@@ -103,7 +103,7 @@ vacuum  →  hashbytes  →  fingerprint  →  lock  →  pack
 (scan)    (hashbytes)    (template)     (pin)    (seal)
 ```
 
-Each tool in the pipeline reads JSONL from stdin and emits enriched JSONL to stdout. `lock` consumes the stream and produces a single JSON lockfile.
+Each tool in the pipeline reads JSONL from stdin and emits enriched JSONL to stdout. `lock` consumes the stream and produces a single JSON lockfile (`lock.v0`) that downstream tools such as [`verify`](https://github.com/cmdrvl/verify) and [`coverage`](https://github.com/cmdrvl/coverage) verify via `--lock`.
 
 `lock` is pipeline-only. If you want to seal a standalone artifact or an existing lockfile directly, use `pack seal` instead of passing bare file paths to `lock`.
 
@@ -121,6 +121,7 @@ Each tool in the pipeline reads JSONL from stdin and emits enriched JSONL to std
 | Seal a standalone artifact or lockfile | [`pack seal`](https://github.com/cmdrvl/pack) |
 | Check structural comparability of CSVs | [`shape`](https://github.com/cmdrvl/shape) |
 | Explain numeric changes between CSVs | [`rvl`](https://github.com/cmdrvl/rvl) |
+| Evaluate population coverage and statistical adequacy | [`coverage`](https://github.com/cmdrvl/coverage) |
 | Bundle into immutable evidence packs | [`pack`](https://github.com/cmdrvl/pack) |
 
 `lock` only answers: **what exact set of artifacts, hashes, fingerprints, and tool versions did this run produce?**
