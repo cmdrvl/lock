@@ -18,7 +18,7 @@ brew install cmdrvl/tap/lock
 
 </div>
 
-> **Try `lock` offline in your browser:** Walk through the interactive 4-step demo and copy-ready Claude Artifact prompt at **[cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/)** (zero uploads, works offline) · Browse all 15 interactive CLI demos at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**.
+> **Try `lock` offline in your browser:** Walk through the interactive 4-step demo and copy-ready Claude Artifact prompt at **[cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/)** (zero uploads, works offline) · Browse all 17 interactive CLI demos at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**.
 
 ---
 
@@ -727,8 +727,10 @@ cargo test
 - **`pack`** ([demo](https://cmdrvl.com/tools/pack/) · [GitHub](https://github.com/cmdrvl/pack)) — seal locks, reports, and profiles into an offline-verifiable evidence pack
 - **`vacuum`** ([simulator](https://cmdrvl.com/tools/vacuum/) · [GitHub](https://github.com/cmdrvl/vacuum)) — survey local directories into a deterministic sorted JSONL manifest
 
-Browse all 15 interactive CLI demos at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**, embed browser verification with **[`@cmdrvl/web`](https://github.com/cmdrvl/web)**, or inspect the full open-source suite at **[github.com/cmdrvl](https://github.com/cmdrvl)**.
+**Pairing with hosted data & MCPs:** `lock` pins local files on disk. When inputs come from warehouse pipelines or external feeds, pair it with [**Evidence MCP**](https://cmdrvl.com/tools/evidence/) (keyed upstream provider, channel, and S3 ingestion receipts) and [**EDGAR MCP**](https://cmdrvl.com/tools/edgar/) (keyed SEC accession metadata). See a full local lock + upstream lineage trace in [AI Needs More Structure](https://cmdrvl.com/blog/ai-needs-more-structure/).
+
+Browse all 17 interactive CLI demos at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**, embed browser verification with **[`@cmdrvl/web`](https://github.com/cmdrvl/web)**, or inspect the full open-source suite at **[github.com/cmdrvl](https://github.com/cmdrvl)**.
 
 ---
 
-*`lock` is part of the open-source toolchain from the [CMD+RVL](https://cmdrvl.com) lineage and AI enablement practice. MIT-licensed. Contributions welcome from any practice or stack.*
+*`lock` is part of the open-source toolchain from [CMD+RVL](https://cmdrvl.com) ([CLI demos](https://cmdrvl.com/tools/) · [MCP servers](https://cmdrvl.com/mcp-servers/) · [workshops & engagements](https://cmdrvl.com/packages/)). MIT-licensed. Contributions welcome from any practice or stack.*
