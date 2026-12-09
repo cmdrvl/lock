@@ -1,15 +1,24 @@
 [package]
 name = "lock"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2024"
 license = "MIT"
 
+[[bin]]
+name = "lock"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+cli = ["chrono/clock", "dep:clap", "dep:fs2"]
+
 [dependencies]
 blake3 = "1"
-chrono = { version = "0.4", features = ["clock"] }
-clap = { version = "4", features = ["derive"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+clap = { version = "4", features = ["derive"], optional = true }
 cmdrvl-core = { git = "https://github.com/cmdrvl/core", rev = "b586ad301501142a663c9905ea243ba268047125", default-features = false }
-fs2 = "0.4"
+fs2 = { version = "0.4", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.145"
 sha2 = "0.10"

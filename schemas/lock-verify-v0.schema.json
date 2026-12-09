@@ -122,7 +122,7 @@
         },
         "reason": {
           "type": "string",
-          "enum": ["MISSING", "SIZE_MISMATCH", "HASH_MISMATCH"],
+          "enum": ["MISSING", "SIZE_MISMATCH", "HASH_MISMATCH", "EXTRA_MEMBER"],
           "description": "Why the member failed."
         },
         "expected": {

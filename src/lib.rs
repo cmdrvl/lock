@@ -2,25 +2,36 @@
 
 use chrono::{DateTime, SecondsFormat, Utc};
 
+#[cfg(feature = "cli")]
 pub mod cli;
+#[cfg(feature = "cli")]
 pub mod doctor;
 pub mod input;
 pub mod lockfile;
 pub mod output;
+mod portable;
+pub use portable::{
+    BytesRefusal, CreateLockOptions, LockBytesHash, LockMemberBytes, VerifyLockOptions,
+    VerifyLockOutput, create_lock_bytes, verify_lock_bytes, verify_lock_bytes_with_options,
+};
 pub mod refusal;
 pub mod verify;
+#[cfg(feature = "cli")]
 pub mod witness;
 
+#[cfg(feature = "cli")]
 pub fn run() -> u8 {
     cli::run()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg(feature = "cli")]
 struct OrchestrationOutput {
     outcome: output::DomainOutcome,
     payload_json: String,
 }
 
+#[cfg(feature = "cli")]
 pub fn run_lock(cli: &cli::Cli) -> u8 {
     let (orchestrated, input_hash, input_bytes) =
         match input::read_jsonl_with_source(cli.input.as_deref()) {
@@ -97,6 +108,7 @@ pub fn run_lock(cli: &cli::Cli) -> u8 {
     orchestrated.outcome.exit_code()
 }
 
+#[cfg(feature = "cli")]
 fn orchestrate_from_read_result(
     cli: &cli::Cli,
     read_result: input::ReadResult,
@@ -148,6 +160,21 @@ fn orchestrate_from_read_result(
         Err(message) => return refusal_output(refusal::bad_input_parse(0, &message)),
     };
 
+    let lockfile = build_lockfile(classification, metadata, created);
+    match output::render_lockfile(&lockfile) {
+        Ok(artifact) => OrchestrationOutput {
+            outcome: artifact.outcome,
+            payload_json: artifact.json,
+        },
+        Err(error) => refusal_output(refusal::bad_input_parse(0, &error.to_string())),
+    }
+}
+
+fn build_lockfile(
+    classification: lockfile::Classification,
+    metadata: lockfile::MetadataHydration,
+    created: String,
+) -> lockfile::Lockfile {
     let mut lockfile = lockfile::Lockfile {
         version: refusal::LOCK_VERSION.to_owned(),
         lock_hash: String::new(),
@@ -165,16 +192,10 @@ fn orchestrate_from_read_result(
     };
 
     lockfile.lock_hash = lockfile::self_hash::compute_lock_hash(&lockfile);
-
-    match output::render_lockfile(&lockfile) {
-        Ok(artifact) => OrchestrationOutput {
-            outcome: artifact.outcome,
-            payload_json: artifact.json,
-        },
-        Err(error) => refusal_output(refusal::bad_input_parse(0, &error.to_string())),
-    }
+    lockfile
 }
 
+#[cfg(feature = "cli")]
 fn refusal_output(envelope: refusal::RefusalEnvelope) -> OrchestrationOutput {
     OrchestrationOutput {
         outcome: output::DomainOutcome::Refusal,
@@ -182,15 +203,20 @@ fn refusal_output(envelope: refusal::RefusalEnvelope) -> OrchestrationOutput {
     }
 }
 
+fn parse_created_timestamp(value: &str) -> Result<String, String> {
+    DateTime::parse_from_rfc3339(value)
+        .map(|timestamp| {
+            timestamp
+                .with_timezone(&Utc)
+                .to_rfc3339_opts(SecondsFormat::Secs, true)
+        })
+        .map_err(|error| format!("invalid --created timestamp: expected RFC3339: {error}"))
+}
+
+#[cfg(feature = "cli")]
 fn resolve_created_timestamp(value: Option<&str>) -> Result<String, String> {
     if let Some(value) = value {
-        return DateTime::parse_from_rfc3339(value)
-            .map(|timestamp| {
-                timestamp
-                    .with_timezone(&Utc)
-                    .to_rfc3339_opts(SecondsFormat::Secs, true)
-            })
-            .map_err(|error| format!("invalid --created timestamp: expected RFC3339: {error}"));
+        return parse_created_timestamp(value);
     }
 
     if let Ok(value) = std::env::var("SOURCE_DATE_EPOCH") {
@@ -205,7 +231,7 @@ fn resolve_created_timestamp(value: Option<&str>) -> Result<String, String> {
     Ok(Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "cli"))]
 mod tests {
     use std::{fs, path::Path, path::PathBuf};
 

@@ -19,6 +19,16 @@ permissions:
   contents: read
 
 jobs:
+  wasm32:
+    name: Portable WASM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --lib
+
   quality:
     name: Format, Lint, Test
     runs-on: ubuntu-latest

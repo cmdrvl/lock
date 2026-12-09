@@ -1,7 +1,12 @@
-use std::fs::File;
-use std::io::{self, BufRead, BufReader, Cursor, Read};
-use std::path::Path;
+use std::io::{self, BufRead};
+#[cfg(feature = "cli")]
+use std::{
+    fs::File,
+    io::{BufReader, Cursor, Read},
+    path::Path,
+};
 
+#[cfg(feature = "cli")]
 use cmdrvl_core::hash::{Algorithm, hash_bytes};
 use serde_json::Value;
 
@@ -97,12 +102,14 @@ impl std::fmt::Display for InputError {
 
 impl std::error::Error for InputError {}
 
+#[cfg(feature = "cli")]
 pub fn read_jsonl(input: Option<&Path>) -> Result<ReadResult, InputError> {
     read_jsonl_with_source(input)
         .map(|read| read.result)
         .map_err(|error| error.error)
 }
 
+#[cfg(feature = "cli")]
 pub fn read_jsonl_with_source(input: Option<&Path>) -> Result<ReadWithSource, ReadWithSourceError> {
     match input {
         Some(path) => {
@@ -119,6 +126,7 @@ pub fn read_jsonl_with_source(input: Option<&Path>) -> Result<ReadWithSource, Re
     }
 }
 
+#[cfg(feature = "cli")]
 fn read_jsonl_source_reader<R>(mut reader: R) -> Result<ReadWithSource, ReadWithSourceError>
 where
     R: Read,
@@ -279,7 +287,7 @@ fn path_for_missing_hash(record: &InputRecord) -> String {
         .to_owned()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "cli"))]
 mod tests {
     use std::io::Cursor;
     use std::path::PathBuf;

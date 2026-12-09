@@ -1,9 +1,12 @@
-use std::io::Read;
-use std::path::Path;
+#[cfg(feature = "cli")]
+use std::{io::Read, path::Path};
 
 use serde::Serialize;
-use serde_json::Value;
-use sha2::{Digest, Sha256};
+#[cfg(feature = "cli")]
+use {
+    serde_json::Value,
+    sha2::{Digest, Sha256},
+};
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -48,6 +51,7 @@ pub struct MemberSkip {
 ///
 /// For each member: resolve path against root, check existence, stat size,
 /// and stream-hash using the algorithm prefix from the stored `bytes_hash`.
+#[cfg(feature = "cli")]
 pub fn verify_members(lockfile_json: &Value, root: &Path) -> MembersResult {
     let members = lockfile_json
         .get("members")
@@ -222,6 +226,7 @@ pub fn verify_members(lockfile_json: &Value, root: &Path) -> MembersResult {
     }
 }
 
+#[cfg(feature = "cli")]
 fn is_unsafe_member_path(path: &str) -> bool {
     if path.is_empty() || path.starts_with('/') || path.starts_with('\\') {
         return true;
@@ -258,6 +263,7 @@ pub fn members_outcome(result: &MembersResult, strict: bool) -> (&'static str, u
 }
 
 /// Stream-hash a file using the algorithm indicated by the expected hash prefix.
+#[cfg(feature = "cli")]
 fn stream_hash(path: &Path, expected_hash: &str) -> Result<String, String> {
     let prefix = expected_hash.split(':').next().unwrap_or("sha256");
 
@@ -292,7 +298,7 @@ fn stream_hash(path: &Path, expected_hash: &str) -> Result<String, String> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "cli"))]
 mod tests {
     use super::*;
 

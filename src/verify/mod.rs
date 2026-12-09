@@ -1,6 +1,7 @@
 pub mod members;
 pub mod output;
 
+#[cfg(feature = "cli")]
 use std::fs;
 use std::path::Path;
 
@@ -8,8 +9,10 @@ use cmdrvl_core::sorted_compact;
 use serde::Serialize;
 use serde_json::Value;
 
+#[cfg(feature = "cli")]
 use crate::cli::VerifyArgs;
 use crate::lockfile::self_hash;
+#[cfg(feature = "cli")]
 use crate::refusal::sort_value;
 
 /// Verify output schema version.
@@ -297,21 +300,8 @@ fn validate_member(member: &Value, member_index: usize) -> ValidationResult {
     }
 
     let path = path.expect("validated above");
-
-    if is_absolute_member_path(path) {
-        return ValidationResult::Refusal(refusal_bad_lockfile_absolute_path(member_index, path));
-    }
-
-    if path.split('/').any(|seg| seg.as_bytes().eq(b".."))
-        || path.split('\\').any(|seg| seg.as_bytes().eq(b".."))
-    {
-        return ValidationResult::Refusal(refusal_bad_lockfile_traversal(member_index, path));
-    }
-
-    if path.split('/').any(|seg| seg.as_bytes().eq(b"."))
-        || path.split('\\').any(|seg| seg.as_bytes().eq(b"."))
-    {
-        return ValidationResult::Refusal(refusal_bad_lockfile_curdir(member_index, path));
+    if let Err(refusal) = validate_member_path(path, member_index) {
+        return ValidationResult::Refusal(refusal);
     }
 
     let hash = member
@@ -324,6 +314,24 @@ fn validate_member(member: &Value, member_index: usize) -> ValidationResult {
     }
 
     ValidationResult::Ok(Value::Null)
+}
+
+pub(crate) fn validate_member_path(path: &str, member_index: usize) -> Result<(), String> {
+    if path.is_empty() {
+        return Err(refusal_bad_lockfile_parse(&format!(
+            "members[{member_index}].path must be nonempty"
+        )));
+    }
+    if is_absolute_member_path(path) {
+        return Err(refusal_bad_lockfile_absolute_path(member_index, path));
+    }
+    if path.split(['/', '\\']).any(|segment| segment == "..") {
+        return Err(refusal_bad_lockfile_traversal(member_index, path));
+    }
+    if path.split(['/', '\\']).any(|segment| segment == ".") {
+        return Err(refusal_bad_lockfile_curdir(member_index, path));
+    }
+    Ok(())
 }
 
 /// Validate a lockfile JSON string.
@@ -442,6 +450,7 @@ struct LockHashResult {
 // ---------------------------------------------------------------------------
 
 /// Run the verify subcommand. Returns the exit code.
+#[cfg(feature = "cli")]
 pub fn run_verify(args: &VerifyArgs) -> u8 {
     // Step 1: Read lockfile from disk.
     let json = match fs::read_to_string(&args.lockfile) {
@@ -508,19 +517,12 @@ pub fn run_verify(args: &VerifyArgs) -> u8 {
         (None, "VERIFY_OK", 0)
     };
 
-    // Step 6: Build tool_versions.
-    let mut tool_versions = std::collections::BTreeMap::new();
-    tool_versions.insert("lock".to_string(), env!("CARGO_PKG_VERSION").to_string());
-
-    // Step 7: Build result.
-    let result = VerifyResult {
-        version: VERIFY_VERSION.to_string(),
-        outcome: outcome.to_string(),
-        lockfile: args.lockfile.display().to_string(),
-        lock_hash: lock_hash_result,
-        members: members_value,
-        tool_versions,
-    };
+    let result = verification_result(
+        outcome,
+        args.lockfile.display().to_string(),
+        lock_hash_result,
+        members_value,
+    );
 
     // Step 8: Emit output.
     let payload = if args.json {
@@ -535,11 +537,50 @@ pub fn run_verify(args: &VerifyArgs) -> u8 {
     exit_code
 }
 
+fn verification_result(
+    outcome: &str,
+    label: String,
+    lock_hash: LockHashResult,
+    members: Option<Value>,
+) -> VerifyResult {
+    VerifyResult {
+        version: VERIFY_VERSION.to_string(),
+        outcome: outcome.to_string(),
+        lockfile: label,
+        lock_hash,
+        members,
+        tool_versions: std::collections::BTreeMap::from([(
+            "lock".to_owned(),
+            env!("CARGO_PKG_VERSION").to_owned(),
+        )]),
+    }
+}
+
+pub(crate) fn render_byte_verification(
+    outcome: &str,
+    label: String,
+    detail: self_hash::LockHashDetail,
+    members: Option<Value>,
+) -> String {
+    emit_verify_json(&verification_result(
+        outcome,
+        label,
+        LockHashResult {
+            stored: detail.stored,
+            computed: detail.computed,
+            valid: detail.valid,
+            legacy_fallback: detail.legacy_fallback,
+        },
+        members,
+    ))
+}
+
 fn emit_verify_json(result: &VerifyResult) -> String {
     let value = serde_json::to_value(result).expect("VerifyResult is always serializable");
     sorted_compact::to_string(&value)
 }
 
+#[cfg(feature = "cli")]
 fn emit_witness(args: &VerifyArgs, exit_code: u8, outcome: &str, output_bytes: &[u8]) {
     if args.no_witness {
         return;

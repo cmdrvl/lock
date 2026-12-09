@@ -706,6 +706,17 @@ Level 1 needs no filesystem access — it re-derives the self-hash. Level 2 addi
 
 ---
 
+## In-memory lock API
+
+Build the library with `--no-default-features` to use
+`create_lock_bytes` and `verify_lock_bytes` without filesystem access.
+Creation takes named member byte buffers and a caller-supplied UTC timestamp.
+It uses SHA-256 for member hashes by default and accepts BLAKE3.
+`verify_lock_bytes_with_options` can enable `closed_set`, which adds an
+`EXTRA_MEMBER` failure for each supplied path absent from the lock. The
+default checks declared members and follows the CLI's ordinary verification
+rules.
+
 ## Spec and Development
 
 The full specification is [`docs/PLAN.md`](./docs/PLAN.md). This README covers intended v0 behavior; the spec adds implementation details, edge-case definitions, and testing requirements.
